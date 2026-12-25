@@ -318,10 +318,16 @@ $('fireworkBtn').addEventListener('click', () => {
   showToast('两侧多色碎钻烟花绽放 ✺');
 });
 
-// 5. 音乐律动（三合一：八音盒 / 联动网易云外放实时收音 / 捕获网页内录音频 / 本地音频）
+// 5. 音乐律动（四合一：内置背景音乐 / 八音盒 / 联动网易云外放实时收音 / 捕获网页内录音频 / 本地音频）
 let audioCtx = null, analyser = null, audioEl = null, liveStream = null, liveSource = null;
 let audioMode = 'off'; // 'off' | 'box' | 'file' | 'mic' | 'tab'
 let boxTimer = null;
+// 内置背景音乐《想变成冬天的雪落在你的肩》（默认开启，菜单里可开关）
+const BGM_SRC = './assets/bgm.mp3';
+const BGM_TITLE = '想变成冬天的雪落在你的肩';
+let musicName = '冬雪BGM';
+let bgmWanted = true, bgmStarting = false;
+const wiredEls = new WeakSet();
 
 const BOX_NOTES = [
   [523.25, 261.63], [659.25, 0], [783.99, 329.63], [659.25, 0],
@@ -337,6 +343,17 @@ async function ensureAudioCtx() {
   if (audioCtx.state === 'suspended') await audioCtx.resume();
 }
 
+function wireAnalyser(el) {
+  if (!audioCtx || wiredEls.has(el)) return;
+  const src = audioCtx.createMediaElementSource(el);
+  const an = audioCtx.createAnalyser();
+  an.fftSize = 256;
+  an.smoothingTimeConstant = 0.72;
+  src.connect(an); an.connect(audioCtx.destination);
+  analyser = an;
+  wiredEls.add(el);
+}
+
 function stopAllAudio() {
   clearInterval(boxTimer);
   if (audioEl) audioEl.pause();
@@ -344,7 +361,7 @@ function stopAllAudio() {
   if (liveStream) { liveStream.getTracks().forEach((t) => t.stop()); liveStream = null; }
   audioMode = 'off';
   simEnergy.bass = simEnergy.mid = simEnergy.treble = 0;
-  $('musicBtn').textContent = '♪ 八音盒律动：关';
+  $('musicBtn').textContent = `♪ ${musicName}：关`;
   $('musicBtn').classList.remove('active');
   $('liveListenBtn').textContent = '🎙 联动网易云/外放：关';
   $('liveListenBtn').classList.remove('active');
@@ -372,24 +389,58 @@ function playBoxNote() {
   simEnergy.mid = 0.88; simEnergy.treble = 0.95;
 }
 
-$('musicBtn').addEventListener('click', async () => {
-  if (audioMode === 'box' || audioMode === 'file') { stopAllAudio(); return; }
-  await ensureAudioCtx();
-  stopAllAudio();
-  if (audioEl) {
-    audioMode = 'file';
+// 内置背景音乐：预置并尝试自动播放（被浏览器策略拦截时，首次点击或点开关补开）
+audioEl = new Audio(BGM_SRC);
+audioEl.loop = true;
+
+async function startBgm() {
+  if (!bgmWanted || bgmStarting || audioMode !== 'off' || !audioEl) return;
+  bgmStarting = true;
+  try {
+    await ensureAudioCtx();
+    if (audioCtx.state !== 'running') return;
+    wireAnalyser(audioEl);
     await audioEl.play();
-    $('musicBtn').textContent = '♪ 本地音乐律动：开';
+    audioMode = 'file';
+    $('musicBtn').textContent = `♪ ${musicName}：开`;
     $('musicBtn').classList.add('active');
-    showToast('外围银河海浪正随本地音乐律动 ♪');
-  } else {
-    audioMode = 'box';
-    playBoxNote();
-    boxTimer = setInterval(playBoxNote, 560);
-    $('musicBtn').textContent = '♪ 八音盒律动：开';
-    $('musicBtn').classList.add('active');
-    showToast('八音盒已开启，看外围银河轻轻律动 ♪');
+    showToast(`♪《${musicName}》背景音乐已响起，银河随歌律动`);
+  } catch { /* 无法播放时保持关闭，可退回八音盒 */ }
+  bgmStarting = false;
+}
+
+audioEl.play().then(() => {
+  audioMode = 'file';
+  $('musicBtn').textContent = `♪ ${musicName}：开`;
+  $('musicBtn').classList.add('active');
+  showToast(`♪《${BGM_TITLE}》背景音乐已响起`);
+}).catch(() => { /* 自动播放被拦截，等首次点击开启 */ });
+
+// 首次点击：补开被拦截的背景音乐；已在播放则接上银河律动分析
+document.addEventListener('click', async () => {
+  if (audioMode === 'off' && bgmWanted) { await startBgm(); return; }
+  if (audioMode === 'file' && audioEl && !wiredEls.has(audioEl)) {
+    await ensureAudioCtx();
+    if (audioCtx.state === 'running') wireAnalyser(audioEl);
   }
+}, { once: true });
+
+$('musicBtn').addEventListener('click', async () => {
+  if (audioMode === 'box' || audioMode === 'file') {
+    stopAllAudio();
+    bgmWanted = false;
+    return;
+  }
+  bgmWanted = true;
+  await startBgm();
+  if (audioMode !== 'off') return;
+  // 内置背景音乐缺失或无法播放时退回八音盒
+  audioMode = 'box';
+  playBoxNote();
+  boxTimer = setInterval(playBoxNote, 560);
+  $('musicBtn').textContent = '♪ 八音盒律动：开';
+  $('musicBtn').classList.add('active');
+  showToast('八音盒已开启，看外围银河轻轻律动 ♪');
 });
 
 // 联动网易云 / QQ音乐等任意正在外放的播放器（高保真关闭降噪收音）
@@ -452,14 +503,12 @@ $('musicFileInput').addEventListener('change', async (e) => {
   if (audioEl) { audioEl.pause(); URL.revokeObjectURL(audioEl.src); }
   audioEl = new Audio(URL.createObjectURL(file));
   audioEl.loop = true;
-  const src = audioCtx.createMediaElementSource(audioEl);
-  analyser = audioCtx.createAnalyser();
-  analyser.fftSize = 256;
-  analyser.smoothingTimeConstant = 0.72;
-  src.connect(analyser); analyser.connect(audioCtx.destination);
+  wireAnalyser(audioEl);
+  musicName = '本地音乐';
   await audioEl.play();
   audioMode = 'file';
-  $('musicBtn').textContent = '♪ 本地音乐律动：开';
+  bgmWanted = true;
+  $('musicBtn').textContent = `♪ ${musicName}：开`;
   $('musicBtn').classList.add('active');
   showToast(`已载入：${file.name} ♪`);
 });

@@ -90,7 +90,7 @@
           <input type="file" id="photoFileInput" accept="image/*" multiple hidden />
         </label>
         <button class="action-btn" id="clearPhotosBtn" hidden>✕ 清空网页导入照片</button>
-        <button class="action-btn" id="musicBtn">♪ 八音盒律动：关</button>
+        <button class="action-btn" id="musicBtn">♪ 冬雪BGM：关</button>
         <button class="action-btn" id="liveListenBtn">🎙 联动网易云/外放：关</button>
         <button class="action-btn" id="tabAudioBtn">🖥 捕获网页音频（耳机）</button>
         <label class="action-btn file-btn">
@@ -100,6 +100,16 @@
         <button class="action-btn" id="gestureBtn">✋ 手势控制：关</button>
       </div>
     </div>
+  </aside>
+
+  <!-- 左侧星光情书 · 逐字点亮（轻点卡片重播） -->
+  <aside class="love-letter" id="loveLetter" title="轻点卡片重播逐字点亮" aria-label="亲爱的小宝贝：星光落满圣诞，美好如约而至，我的岁岁年年，都想有你！圣诞节快乐！--爱你的star">
+    <span class="letter-glint lg-1" aria-hidden="true"></span>
+    <span class="letter-glint lg-2" aria-hidden="true"></span>
+    <span class="letter-glint lg-3" aria-hidden="true"></span>
+    <div class="letter-ornament" aria-hidden="true">✦</div>
+    <div class="letter-text" id="letterText"></div>
+    <div class="letter-tip">轻点卡片 · 重播星光</div>
   </aside>
 
   <!-- 摄像头手势预览窗 -->
@@ -174,5 +184,6 @@
 
   <div class="toast" id="toast"></div>
   <script type="module" src="./js/interact.js"></script>
+  <script type="module" src="./js/letter.js"></script>
 </body>
 </html>
